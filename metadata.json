@@ -1,0 +1,6 @@
+{
+  "name": "Latam Model Index",
+  "description": "Infraestructura de evaluación, certificación y comparación de modelos de IA para Chile y Latinoamérica.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
