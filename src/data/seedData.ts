@@ -10,6 +10,18 @@ import {
 
 export const INITIAL_INSTITUTIONAL_PARTNERS: InstitutionalPartner[] = [
   {
+    id: "part-cenia-chile",
+    name: "CENIA (Centro Nacional de Inteligencia Artificial)",
+    type: "public_sector",
+    country: "Chile / Latam",
+    role: "Co-Creadores de Benchmarks Nativos Latam-GPT (CHOCLO & TRUEQUE)",
+    status: "active_partner",
+    contributions_count: 10500,
+    key_champion: "Equipo Latam-GPT & Investigadores CENIA Chile",
+    joint_benchmark: "CHOCLO & TRUEQUE (CENIA)",
+    website: "https://cenia.cl"
+  },
+  {
     id: "part-somosnlp",
     name: "SomosNLP",
     type: "community",
@@ -440,6 +452,68 @@ export const INITIAL_BENCHMARKS: Benchmark[] = [
       },
       last_audited_at: "2026-08-03T10:30:00Z",
       audit_notes: "Evaluación held-out parcial para evitar sobre-ajuste tributario. Escenarios reales de facturación y modismos."
+    }
+  },
+  {
+    id: "bench-choclo-cenia",
+    name: "CHOCLO (CENIA Chile) — Detección de Sesgos y Conocimiento Cultural v1.0",
+    category: "latam_spanish",
+    description: "Benchmark y laboratorio de CENIA para detectar sesgos y medir conocimiento cultural en LLMs en 18 países de Latam. Evalúa 7 dimensiones (platos típicos, tradiciones, figuras públicas, geografía, flora, fauna y objetos) mediante tripletas de conocimiento extraídas de Wikipedia.",
+    metric_type: "accuracy",
+    scoring_method: "llm_as_judge",
+    license: "CC-BY 4.0",
+    sample_count: 10000,
+    dataset_version: "v1.0.0",
+    target_language: "Español Latinoamericano (18 Países)",
+    author_org: "CENIA Chile (Centro Nacional de IA / Latam-GPT)",
+    is_custom_latam: true,
+    translation_method: "native_design",
+    pedigree: {
+      translator_info: "Generación nativa a partir de tripletas de conocimiento de Wikipedia Latam y curaduría por CENIA",
+      reviewer_info: "Validación por el equipo de investigadores de CENIA para balancear 900+ preguntas por país de Latam",
+      validation_status: "expert_validated",
+      native_speaker_consensus_pct: 99.0,
+      version: "1.0.0",
+      dialect_coverage: {
+        spanish_chile: 30,
+        spanish_mexico: 20,
+        spanish_argentina: 20,
+        spanish_colombia: 15,
+        spanish_peru: 15
+      },
+      last_audited_at: "2026-08-05T14:00:00Z",
+      audit_notes: "Benchmark insignia de CENIA (Latam-GPT). Evalúa facil, intermedio y difícil sin sesgo del Hemisferio Norte."
+    }
+  },
+  {
+    id: "bench-trueque-cenia",
+    name: "TRUEQUE (CENIA Chile) — Intercambio Cultural & Expresiones Regionales v1.0",
+    category: "latam_spanish",
+    description: "Benchmark colaborativo de CENIA de ~500 preguntas curadas manualmente por contrapartes de 20 países de Latam. Mide gastronomía, historia política, modismos, chilenismos y dichos populares con paradigma LLM-as-a-Judge auditado.",
+    metric_type: "accuracy",
+    scoring_method: "llm_as_judge",
+    license: "CC-BY 4.0",
+    sample_count: 500,
+    dataset_version: "v1.0.0",
+    target_language: "Español Regional y Modismos Nativos",
+    author_org: "CENIA Chile & Red de Colaboradores Latam",
+    is_custom_latam: true,
+    translation_method: "native_design",
+    pedigree: {
+      translator_info: "Curaduría humana colaborativa directa por hablantes nativos de 20 países de Latinoamérica",
+      reviewer_info: "Filtrado manual riguroso para eliminar contenido tóxico o sesgos peyorativos, enfocado en conocimiento factual y riqueza lingüística",
+      validation_status: "crowdsourced_3_agree",
+      native_speaker_consensus_pct: 99.5,
+      version: "1.0.0",
+      dialect_coverage: {
+        spanish_chile: 25,
+        spanish_mexico: 20,
+        spanish_argentina: 20,
+        spanish_colombia: 18,
+        spanish_peru: 17
+      },
+      last_audited_at: "2026-08-05T15:30:00Z",
+      audit_notes: "Evaluación por intercambio cultural. Cero traducción del inglés, 100% nativo."
     }
   },
   {
