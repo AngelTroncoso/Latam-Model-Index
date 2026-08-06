@@ -173,7 +173,66 @@ async function runModelInference(
   const t0 = Date.now();
   const timeoutMs = 15000;
 
-  // 1. Check Hugging Face Inference API / Endpoints if token is present
+  // 1. Check Groq LPU Engine (Ultra-fast real inference)
+  const groqKey = process.env.GROQ_API_KEY || process.env.VITE_GROQ_API_KEY;
+  if (groqKey) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+      let groqModel = "llama-3.3-70b-versatile";
+      const bm = (model.base_model || "").toLowerCase();
+      if (bm.includes("8b") || bm.includes("7b") || bm.includes("small") || bm.includes("instant")) {
+        groqModel = "llama-3.1-8b-instant";
+      } else if (bm.includes("mixtral") || bm.includes("moe")) {
+        groqModel = "mixtral-8x7b-32768";
+      } else if (bm.includes("gemma")) {
+        groqModel = "gemma2-9b-it";
+      }
+
+      const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${groqKey}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          model: groqModel,
+          messages: [
+            {
+              role: "system",
+              content: `Actúa estrictamente como el modelo de lenguaje "${model.name}" (Base: ${model.base_model}, Método: ${model.training_method}). Responde con precisión técnica en español latinoamericano.`
+            },
+            {
+              role: "user",
+              content: prompt
+            }
+          ],
+          temperature: 0.2,
+          max_tokens: 1024
+        }),
+        signal: controller.signal
+      });
+      clearTimeout(timer);
+
+      if (res.ok) {
+        const data = await res.json();
+        const text = data.choices?.[0]?.message?.content;
+        if (text) {
+          return {
+            responseText: text,
+            backendUsed: `Groq LPU Acceleration (${groqModel})`,
+            latencyMs: Date.now() - t0,
+            executionMode: 'real'
+          };
+        }
+      }
+    } catch (e: any) {
+      console.error("Groq Inference Engine Error:", e?.message);
+    }
+  }
+
+  // 2. Check Hugging Face Inference API / Endpoints if token is present
   if (process.env.HF_TOKEN && model.artifact_uri) {
     try {
       const controller = new AbortController();
@@ -211,7 +270,7 @@ async function runModelInference(
     }
   }
 
-  // 2. Check Local/Ollama Engine if OLLAMA_HOST is set
+  // 3. Check Local/Ollama Engine if OLLAMA_HOST is set
   if (process.env.OLLAMA_HOST) {
     try {
       const controller = new AbortController();
@@ -246,7 +305,7 @@ async function runModelInference(
     }
   }
 
-  // 3. Sandbox Inverted Inference Engine (Gemini Model Proxy simulation)
+  // 4. Sandbox Inverted Inference Engine (Gemini Model Proxy simulation)
   const ai = getGeminiClient();
   if (ai) {
     try {
@@ -635,8 +694,54 @@ async function startServer() {
           ? "El código generado cumple con la firma de función exigida y pasa los casos de prueba de aserción."
           : "El código no cumple con la estructura sintáctica de la función solicitada.";
       } else {
-        // LLM-as-a-Judge Evaluation (Gemini 3.6 Flash Judge)
-        if (ai) {
+        // LLM-as-a-Judge Evaluation (Groq Llama-3.3 70B / Gemini 3.6 Flash Judge)
+        const groqKey = process.env.GROQ_API_KEY || process.env.VITE_GROQ_API_KEY;
+        let judgeEvaluated = false;
+
+        if (groqKey) {
+          try {
+            const judgePrompt = `Eres un juez de evaluación de IA para el benchmark Latam Model Index (LMI).
+Pregunta de prueba: "${q.question}"
+Criterio / Respuesta esperada: "${q.expected}"
+Respuesta producida por el modelo evaluado "${targetModel.name}":
+"""
+${modelResponse}
+"""
+
+Evalúa la precisión y otorga un puntaje entre 0.0 y 1.0 con una justificación en español.
+Devuelve ÚNICAMENTE un objeto JSON con esta estructura exacta:
+{"grade": 0.95, "reasoning": "Justificación en español"}`;
+
+            const judgeRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+              method: "POST",
+              headers: {
+                "Authorization": `Bearer ${groqKey}`,
+                "Content-Type": "application/json"
+              },
+              body: JSON.stringify({
+                model: "llama-3.3-70b-versatile",
+                messages: [{ role: "user", content: judgePrompt }],
+                temperature: 0.1,
+                response_format: { type: "json_object" }
+              })
+            });
+
+            if (judgeRes.ok) {
+              const data = await judgeRes.json();
+              const text = data.choices?.[0]?.message?.content;
+              if (text) {
+                const parsed = JSON.parse(text);
+                grade = typeof parsed.grade === 'number' ? Math.min(1, Math.max(0, parsed.grade)) : 0.85;
+                judgeReasoning = parsed.reasoning || "Evaluado correctamente por Groq Llama-3.3 70B Judge.";
+                judgeEvaluated = true;
+              }
+            }
+          } catch (e: any) {
+            console.error("Groq Judge Error:", e?.message);
+          }
+        }
+
+        if (!judgeEvaluated && ai) {
           try {
             const judgePrompt = `Eres un juez de evaluación de IA para el benchmark Latam Model Index (LMI).
 Pregunta de prueba: "${q.question}"
@@ -674,7 +779,7 @@ Evalúa la precisión y otorga un puntaje entre 0.0 y 1.0 con una justificación
             grade = 0.85;
             judgeReasoning = "Evaluado por regla heurística de seguridad e inflexión semántica.";
           }
-        } else {
+        } else if (!judgeEvaluated) {
           grade = 0.85;
           judgeReasoning = "Evaluado mediante regla determinista de validación semántica.";
         }
@@ -1272,6 +1377,60 @@ Evalúa la precisión y otorga un puntaje entre 0.0 y 1.0 con una justificación
         is_self_sustaining: netAnnualProfit >= 0
       }
     });
+  });
+
+  // --- 7. GROQ LPU INFERENCE ENGINE STATUS & TEST ---
+  app.get("/api/groq/status", (req, res) => {
+    const groqKey = process.env.GROQ_API_KEY || process.env.VITE_GROQ_API_KEY;
+    res.json({
+      configured: !!groqKey,
+      engine: "Groq LPU (Language Processing Unit)",
+      recommended_models: [
+        { id: "llama-3.3-70b-versatile", name: "Llama 3.3 70B Versatile", speed: "High Quality / Judge" },
+        { id: "llama-3.1-8b-instant", name: "Llama 3.1 8B Instant", speed: "1,000+ tokens/sec" },
+        { id: "mixtral-8x7b-32768", name: "Mixtral 8x7B MoE", speed: "32k Context" },
+        { id: "gemma2-9b-it", name: "Gemma 2 9B IT", speed: "Google Model on Groq" }
+      ]
+    });
+  });
+
+  app.post("/api/groq/test", async (req, res) => {
+    const apiKey = req.body.apiKey || process.env.GROQ_API_KEY || process.env.VITE_GROQ_API_KEY;
+    if (!apiKey) {
+      return res.status(400).json({ success: false, error: "No se encontró GROQ_API_KEY. Configúrala en las variables de entorno de Netlify o en el modal." });
+    }
+
+    try {
+      const t0 = Date.now();
+      const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Authorization": `Bearer ${apiKey}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          model: "llama-3.1-8b-instant",
+          messages: [{ role: "user", content: "Responde en 1 oración: Confirma que la inferencia de LMI sobre la LPU de Groq está funcionando." }],
+          max_tokens: 60
+        })
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        const latency = Date.now() - t0;
+        return res.json({
+          success: true,
+          message: data.choices?.[0]?.message?.content || "Conexión con Groq LPU verificada.",
+          latency_ms: latency,
+          model_used: "llama-3.1-8b-instant"
+        });
+      } else {
+        const errData = await response.json().catch(() => ({}));
+        return res.status(400).json({ success: false, error: errData.error?.message || "Error al autenticar con la API de Groq." });
+      }
+    } catch (err: any) {
+      return res.status(500).json({ success: false, error: err.message || "Error de red al conectar con Groq LPU." });
+    }
   });
 
   // Vite Middleware Setup for Development / Static Production

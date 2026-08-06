@@ -12,6 +12,7 @@ import { ArenaPairwise } from './components/ArenaPairwise';
 import { FineTuneLab } from './components/FineTuneLab';
 import { MethodologyDoc } from './components/MethodologyDoc';
 import { InstitutionalHub } from './components/InstitutionalHub';
+import { NetlifyGroqModal } from './components/NetlifyGroqModal';
 
 import { 
   ModelCard, 
@@ -37,6 +38,7 @@ export default function App() {
   const [arenaPrompts, setArenaPrompts] = useState<any[]>([]);
   const [experiments, setExperiments] = useState<FineTuneExperiment[]>([]);
   const [selectedModelForEval, setSelectedModelForEval] = useState<string | undefined>(undefined);
+  const [isNetlifyModalOpen, setIsNetlifyModalOpen] = useState<boolean>(false);
 
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -199,6 +201,12 @@ export default function App() {
         setActiveTab={setActiveTab}
         modelsCount={models.length}
         verifiedCount={verifiedCount}
+        onOpenNetlifyGroqModal={() => setIsNetlifyModalOpen(true)}
+      />
+
+      <NetlifyGroqModal 
+        isOpen={isNetlifyModalOpen} 
+        onClose={() => setIsNetlifyModalOpen(false)} 
       />
 
       {/* Main Content Body */}

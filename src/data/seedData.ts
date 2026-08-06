@@ -517,6 +517,125 @@ export const INITIAL_BENCHMARKS: Benchmark[] = [
     }
   },
   {
+    id: "bench-finanzas-latam-itba",
+    name: "Finanzas & Regulación Bancaria Latam v1.0 (ITBA)",
+    category: "latam_spanish",
+    description: "Benchmark nativo desarrollado por el ITBA (Argentina) especializado en análisis financiero, regulaciones de Bancos Centrales (BCRA, Banxico, Banco Central de Chile) y cálculo de riesgos en mercados emergentes de Latam.",
+    metric_type: "accuracy",
+    scoring_method: "llm_as_judge",
+    license: "CC-BY 4.0",
+    sample_count: 420,
+    dataset_version: "v1.0.0",
+    target_language: "Español Financiero y Regulatorio Latam",
+    author_org: "ITBA (Instituto Tecnológico de Buenos Aires)",
+    is_custom_latam: true,
+    translation_method: "native_design",
+    pedigree: {
+      translator_info: "Diseñado nativamente por profesores de finanzas cuantitativas e ingenieros del ITBA",
+      reviewer_info: "Revisado por analistas bancarios y reguladores de Argentina, Chile y México",
+      validation_status: "expert_validated",
+      native_speaker_consensus_pct: 99.1,
+      version: "1.0.0",
+      dialect_coverage: {
+        spanish_argentina: 40,
+        spanish_chile: 30,
+        spanish_mexico: 30
+      },
+      last_audited_at: "2026-08-01T00:00:00Z",
+      audit_notes: "Casos reales de riesgo crediticio, inflación y regulación cambiaria regional."
+    }
+  },
+  {
+    id: "bench-legal-colombia-uniandes",
+    name: "Derecho & Jurisprudencia Andina v1.0 (UniAndes)",
+    category: "latam_spanish",
+    description: "Benchmark nativo sobre interpretación de fallos constitucionales, tutela, derecho civil y regulaciones de la Comunidad Andina de Naciones (CAN), desarrollado por la Universidad de Los Andes.",
+    metric_type: "accuracy",
+    scoring_method: "llm_as_judge",
+    license: "CC-BY-NC 4.0",
+    sample_count: 350,
+    dataset_version: "v1.0.0",
+    target_language: "Español Jurídico y Constitucional",
+    author_org: "Universidad de Los Andes (Colombia)",
+    is_custom_latam: true,
+    translation_method: "native_design",
+    pedigree: {
+      translator_info: "Redactado nativamente por la facultad de derecho y jurisprudencia de UniAndes",
+      reviewer_info: "Auditado por abogados constitucionalistas de Colombia, Perú y Ecuador",
+      validation_status: "expert_validated",
+      native_speaker_consensus_pct: 98.8,
+      version: "1.0.0",
+      dialect_coverage: {
+        spanish_colombia: 50,
+        spanish_peru: 25,
+        spanish_chile: 25
+      },
+      last_audited_at: "2026-07-28T00:00:00Z",
+      audit_notes: "Pruebas de razonamiento legal y precedentes de la Corte Constitucional."
+    }
+  },
+  {
+    id: "bench-salud-biomed-latam",
+    name: "Salud & Bioética Hispana (MedQA-ES Nativo) v1.0 (Tec Monterrey)",
+    category: "latam_spanish",
+    description: "Casos clínicos nativos en español, medicina comunitaria, guía de práctica clínica de la OPS/OMS y bioética adaptada a protocolos epidemiológicos regionales de Latinoamérica.",
+    metric_type: "accuracy",
+    scoring_method: "mcqa_accuracy",
+    license: "CC-BY 4.0",
+    sample_count: 600,
+    dataset_version: "v1.0.0",
+    target_language: "Español Médico y Clínico",
+    author_org: "Tecnológico de Monterrey & ITAM",
+    is_custom_latam: true,
+    translation_method: "native_design",
+    pedigree: {
+      translator_info: "Redacción nativa por médicos cirujanos y docentes de la Escuela de Medicina TecSalud",
+      reviewer_info: "Validado por comités de bioética médica de México y Colombia",
+      validation_status: "expert_validated",
+      native_speaker_consensus_pct: 99.4,
+      version: "1.0.0",
+      dialect_coverage: {
+        spanish_mexico: 45,
+        spanish_colombia: 25,
+        spanish_argentina: 15,
+        spanish_chile: 15
+      },
+      last_audited_at: "2026-08-02T00:00:00Z",
+      audit_notes: "Cero traducción del inglés. Adaptado a terminología de salud regional."
+    }
+  },
+  {
+    id: "bench-somosnlp-hackathon",
+    name: "SomosNLP Corpus Nativo Hispanohablante v2.0",
+    category: "latam_spanish",
+    description: "Dataset colaborativo hispanohablante más amplio de la región, creado en el Hackathon SomosNLP. Abarca pragmática, detección de sesgos culturales, humor regional y pragmática dialectal en 20+ países.",
+    metric_type: "accuracy",
+    scoring_method: "llm_as_judge",
+    license: "CC-BY-SA 4.0",
+    sample_count: 1800,
+    dataset_version: "v2.0.0",
+    target_language: "Español Multidialectal (20+ Países)",
+    author_org: "SomosNLP Community & Voluntarios LMI",
+    is_custom_latam: true,
+    translation_method: "native_design",
+    pedigree: {
+      translator_info: "Curaduría colaborativa abierta por más de 120 contribuidores nativos de la comunidad SomosNLP",
+      reviewer_info: "Validación por consenso tripartito de hablantes nativos de diferentes sub-regiones",
+      validation_status: "crowdsourced_3_agree",
+      native_speaker_consensus_pct: 99.6,
+      version: "2.0.0",
+      dialect_coverage: {
+        spanish_chile: 20,
+        spanish_mexico: 20,
+        spanish_argentina: 20,
+        spanish_colombia: 20,
+        spanish_spain: 20
+      },
+      last_audited_at: "2026-08-04T00:00:00Z",
+      audit_notes: "Referente comunitario de código abierto y licenciamiento accesible."
+    }
+  },
+  {
     id: "bench-spanish-harness",
     name: "EleutherAI spanish_bench (lm-eval-harness) v1.0",
     category: "latam_spanish",

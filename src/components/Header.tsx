@@ -7,7 +7,8 @@ import {
   FlaskConical, 
   BookOpen, 
   Trophy,
-  Building2
+  Building2,
+  Zap
 } from 'lucide-react';
 
 export type TabType = 'lmi-index' | 'rankings' | 'registry' | 'eval-hub' | 'arena' | 'finetune-lab' | 'methodology' | 'institutional';
@@ -17,13 +18,15 @@ interface HeaderProps {
   setActiveTab: (tab: TabType) => void;
   modelsCount: number;
   verifiedCount: number;
+  onOpenNetlifyGroqModal?: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({ 
   activeTab, 
   setActiveTab,
   modelsCount,
-  verifiedCount 
+  verifiedCount,
+  onOpenNetlifyGroqModal
 }) => {
   const navItems: { id: TabType; label: string; icon: React.ReactNode; badge?: string }[] = [
     { id: 'lmi-index', label: 'Índice LMI', icon: <BarChart3 className="w-3.5 h-3.5" /> },
@@ -53,15 +56,26 @@ export const Header: React.FC<HeaderProps> = ({
             </h1>
           </div>
 
-          {/* Right Metrics Display */}
-          <div className="flex items-center gap-8 md:gap-10 text-right border-t md:border-t-0 pt-3 md:pt-0 border-[#1A1A1A]">
-            <div className="flex flex-col">
+          {/* Right Metrics Display & Netlify Groq Button */}
+          <div className="flex items-center gap-6 md:gap-8 border-t md:border-t-0 pt-3 md:pt-0 border-[#1A1A1A]">
+            {onOpenNetlifyGroqModal && (
+              <button
+                onClick={onOpenNetlifyGroqModal}
+                className="flex items-center gap-2 px-3 py-1.5 bg-orange-500/10 hover:bg-orange-500/20 text-orange-800 border border-orange-500/40 text-[11px] font-bold uppercase tracking-wider rounded transition-all shadow-sm cursor-pointer"
+                title="Configurar y probar despliegue en Netlify con Groq LPU"
+              >
+                <Zap className="w-3.5 h-3.5 text-orange-600 animate-pulse" />
+                <span>Netlify + Groq LPU</span>
+              </button>
+            )}
+
+            <div className="flex flex-col text-right">
               <span className="text-[10px] uppercase tracking-widest opacity-60 font-bold">Modelos Certificados</span>
               <span className="font-mono text-xl sm:text-2xl font-bold text-[#1A1A1A]">
                 {verifiedCount} <span className="text-xs font-normal opacity-50">/ {modelsCount}</span>
               </span>
             </div>
-            <div className="flex flex-col">
+            <div className="flex flex-col text-right">
               <span className="text-[10px] uppercase tracking-widest opacity-60 font-bold">Alineación Regional</span>
               <span className="font-mono text-xl sm:text-2xl font-bold text-[#1A1A1A]">94.2%</span>
             </div>
