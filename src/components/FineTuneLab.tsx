@@ -85,10 +85,15 @@ export const FineTuneLab: React.FC<FineTuneLabProps> = ({
       {/* Banner */}
       <div className="bg-white border-2 border-[#1A1A1A] p-6 md:p-8 editorial-shadow flex flex-wrap items-center justify-between gap-4 text-[#1A1A1A]">
         <div>
-          <span className="text-[10px] uppercase font-bold tracking-[0.2em] opacity-60 flex items-center gap-1.5 mb-2">
-            <FlaskConical className="w-3.5 h-3.5 text-[#1A1A1A]" />
-            Unsloth + LoRA / PEFT Integration Tracker · Latam Model Index
-          </span>
+          <div className="flex items-center gap-2 mb-2">
+            <span className="text-[10px] uppercase font-bold tracking-[0.2em] opacity-60 flex items-center gap-1.5">
+              <FlaskConical className="w-3.5 h-3.5 text-[#1A1A1A]" />
+              Unsloth + LoRA / PEFT Integration Tracker · Latam Model Index
+            </span>
+            <span className="px-2 py-0.5 text-[9px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 rounded uppercase tracking-wider">
+              Arquitectura $0 Costo Servidor (Cómputo Delegado en Colab / GPU Usuario)
+            </span>
+          </div>
           <h1 className="text-3xl sm:text-4xl font-serif italic text-[#1A1A1A] tracking-tight">
             Laboratorio de Fine-Tuning & Registro de Experimentos
           </h1>
@@ -231,11 +236,61 @@ export const FineTuneLab: React.FC<FineTuneLabProps> = ({
             </div>
 
             {/* Unsloth Python Code Recipe Snippet */}
-            <div className="bg-[#F2F1EE] p-4 border border-[#1A1A1A] space-y-2">
-              <span className="font-bold text-[#1A1A1A] flex items-center space-x-2">
-                <Code2 className="w-4 h-4 text-[#1A1A1A]" />
-                <span className="text-[10px] uppercase tracking-wider">Receta de Entrenamiento Unsloth / PEFT</span>
-              </span>
+            <div className="bg-[#F2F1EE] p-4 border border-[#1A1A1A] space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-[#1A1A1A] flex items-center space-x-2">
+                  <Code2 className="w-4 h-4 text-[#1A1A1A]" />
+                  <span className="text-[10px] uppercase tracking-wider">Script de Entrenamiento Gratis para Google Colab (GPU T4)</span>
+                </span>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => {
+                      const fullScript = `!pip install "unsloth[colab-new] @ git+https://github.com/unslothai/unsloth.git"
+!pip install --no-deps "xformers<0.0.27" "trl<0.9.4" peft accelerate bitsandbytes
+
+from unsloth import FastLanguageModel
+import torch
+
+# 1. Cargar Modelo Base
+model, tokenizer = FastLanguageModel.from_pretrained(
+    model_name = "${selectedExp.base_model}",
+    max_seq_length = 4096,
+    load_in_4bit = True,
+)
+
+# 2. Configurar Adaptador LoRA / PEFT
+model = FastLanguageModel.get_peft_model(
+    model,
+    r = ${selectedExp.lora_r},
+    target_modules = ${JSON.stringify(selectedExp.target_modules)},
+    lora_alpha = ${selectedExp.lora_alpha},
+    lora_dropout = 0,
+    bias = "none",
+)
+
+print("✅ Modelo cargado con éxito para Fine-Tuning en Google Colab!")
+# Entrenar y exportar pesos LoRA a Hugging Face para registrar en Latam Model Index (LMI)`;
+                      navigator.clipboard.writeText(fullScript);
+                      alert("¡Script completo para Google Colab copiado al portapapeles! Pégalo en un Notebook con GPU T4 gratuita.");
+                    }}
+                    className="px-3 py-1 bg-[#1A1A1A] text-white font-bold text-[10px] uppercase tracking-wider border border-[#1A1A1A] hover:opacity-90 transition-all flex items-center gap-1 cursor-pointer"
+                  >
+                    <Code2 className="w-3 h-3 text-white" />
+                    Copiar Script Colab
+                  </button>
+
+                  <a
+                    href="https://colab.research.google.com/"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-3 py-1 bg-amber-500 text-slate-950 font-bold text-[10px] uppercase tracking-wider border border-[#1A1A1A] hover:bg-amber-400 transition-all flex items-center gap-1"
+                  >
+                    Abrir Google Colab ⚡
+                  </a>
+                </div>
+              </div>
+
               <pre className="bg-white p-3.5 border border-[#1A1A1A] font-mono text-[11px] text-[#1A1A1A] overflow-x-auto leading-relaxed">
 {`from unsloth import FastLanguageModel
 
