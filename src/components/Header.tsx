@@ -52,7 +52,7 @@ export const Header: React.FC<HeaderProps> = ({
               Project Infrastructure v1.0.4 · Standards & Certification
             </span>
             <h1 className="text-3xl sm:text-4xl md:text-5xl font-serif italic leading-none text-[#1A1A1A] tracking-tight mt-1">
-              Latam Model Index
+              Latam AI Benchmark
             </h1>
           </div>
 
