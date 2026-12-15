@@ -29,6 +29,7 @@ export const FineTuneLab: React.FC<FineTuneLabProps> = ({
   const [showModal, setShowModal] = useState(false);
   const [selectedExp, setSelectedExp] = useState<FineTuneExperiment | null>(experiments[0] || null);
   const [isRegistering, setIsRegistering] = useState(false);
+  const [copiedScript, setCopiedScript] = useState(false);
 
   // Form State
   const [formData, setFormData] = useState({
@@ -71,7 +72,6 @@ export const FineTuneLab: React.FC<FineTuneLabProps> = ({
     setIsRegistering(true);
     try {
       await onRegisterToHub(expId);
-      alert("¡Modelo registrado exitosamente en el Model Registry y enviado a Evaluation Hub!");
     } catch (err) {
       console.error("Error registrando modelo:", err);
     } finally {
@@ -272,12 +272,13 @@ model = FastLanguageModel.get_peft_model(
 print("✅ Modelo cargado con éxito para Fine-Tuning en Google Colab!")
 # Entrenar y exportar pesos LoRA a Hugging Face para registrar en Latam Model Index (LMI)`;
                       navigator.clipboard.writeText(fullScript);
-                      alert("¡Script completo para Google Colab copiado al portapapeles! Pégalo en un Notebook con GPU T4 gratuita.");
+                      setCopiedScript(true);
+                      setTimeout(() => setCopiedScript(false), 2500);
                     }}
                     className="px-3 py-1 bg-[#1A1A1A] text-white font-bold text-[10px] uppercase tracking-wider border border-[#1A1A1A] hover:opacity-90 transition-all flex items-center gap-1 cursor-pointer"
                   >
                     <Code2 className="w-3 h-3 text-white" />
-                    Copiar Script Colab
+                    {copiedScript ? '✔ Copiado para Colab' : 'Copiar Script Colab'}
                   </button>
 
                   <a

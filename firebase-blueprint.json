@@ -1,0 +1,158 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Perfil privado de usuario registrado en Latam AI Benchmark",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "UID de Firebase Auth", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "description": "Correo electrónico del usuario", "maxLength": 128 },
+        "name": { "type": "string", "description": "Nombre o alias del usuario", "maxLength": 100 },
+        "organization": { "type": "string", "description": "Organización del usuario", "maxLength": 100 },
+        "country": { "type": "string", "description": "País del usuario", "maxLength": 50 },
+        "created_at": { "type": "string", "description": "Fecha ISO de creación", "maxLength": 64 }
+      },
+      "required": ["id", "email", "name"]
+    },
+    "ModelCard": {
+      "title": "ModelCard",
+      "description": "Ficha técnica y especificaciones del modelo registrado en el benchmark",
+      "type": "object",
+      "properties": {
+        "model_id": { "type": "string", "description": "Identificador único del modelo", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "description": "Nombre del modelo", "maxLength": 100 },
+        "version": { "type": "string", "description": "Versión del modelo", "maxLength": 20 },
+        "base_model": { "type": "string", "description": "Modelo base utilizado", "maxLength": 100 },
+        "training_method": { "type": "string", "description": "Método de entrenamiento", "maxLength": 30 },
+        "license": { "type": "string", "description": "Licencia del modelo", "maxLength": 50 },
+        "author": { "type": "string", "description": "Autor o creador", "maxLength": 100 },
+        "owner_uid": { "type": "string", "description": "UID del propietario autenticado", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "owner_email": { "type": "string", "description": "Correo electrónico del propietario", "maxLength": 128 },
+        "organization": { "type": "string", "description": "Organización", "maxLength": 100 },
+        "organization_name": { "type": "string", "description": "Nombre oficial organización", "maxLength": 100 },
+        "country": { "type": "string", "description": "País de origen", "maxLength": 50 },
+        "submitter_category": { "type": "string", "description": "Categoría del solicitante", "maxLength": 50 },
+        "execution_mode": { "type": "string", "description": "Modo de ejecución", "maxLength": 20 },
+        "reproducibility_status": { "type": "string", "description": "Estado de reproducibilidad", "maxLength": 30 },
+        "checksum_sha256": { "type": "string", "description": "Checksum SHA256", "maxLength": 128 },
+        "sha256_verified_by_server": { "type": "boolean", "description": "Indica si fue verificado por el servidor" },
+        "weights_uri": { "type": "string", "description": "URI de los pesos", "maxLength": 300 },
+        "storage_artifact_url": { "type": "string", "description": "URL en Firebase Storage para adaptadores pequeños", "maxLength": 500 },
+        "model_card_url": { "type": "string", "description": "URL de la ficha del modelo", "maxLength": 300 },
+        "parameters_count": { "type": "string", "description": "Cantidad de parámetros", "maxLength": 20 },
+        "context_length": { "type": "number", "description": "Ventana de contexto" },
+        "description": { "type": "string", "description": "Descripción detallada", "maxLength": 2000 },
+        "artifact_type": { "type": "string", "description": "Tipo de artefacto", "maxLength": 50 },
+        "artifact_uri": { "type": "string", "description": "URI del artefacto", "maxLength": 300 },
+        "created_at": { "type": "string", "description": "Fecha ISO de creación", "maxLength": 64 },
+        "dataset": { "type": "object", "description": "Metadatos del dataset" },
+        "metrics": { "type": "object", "description": "Métricas evaluadas" },
+        "tags": { "type": "array", "description": "Etiquetas del modelo (máximo 12)" }
+      },
+      "required": ["model_id", "name", "base_model", "license", "owner_uid"]
+    },
+    "EvalRun": {
+      "title": "EvalRun",
+      "description": "Ejecución auditada de benchmark para un modelo",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "model_id": { "type": "string", "maxLength": 128 },
+        "benchmark_id": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "maxLength": 20 },
+        "score": { "type": "number" },
+        "audit_hash": { "type": "string", "maxLength": 128 },
+        "timestamp": { "type": "string", "maxLength": 64 },
+        "owner_uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" }
+      },
+      "required": ["id", "model_id", "benchmark_id", "status", "score", "audit_hash", "owner_uid"]
+    },
+    "ArenaBattle": {
+      "title": "ArenaBattle",
+      "description": "Batalla ciega por pares en Arena LMI",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "prompt_text": { "type": "string", "maxLength": 2000 },
+        "category": { "type": "string", "maxLength": 64 },
+        "model_a_id": { "type": "string", "maxLength": 128 },
+        "model_b_id": { "type": "string", "maxLength": 128 },
+        "winner_id": { "type": "string", "maxLength": 20 },
+        "voter_uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "voter_session_hash": { "type": "string", "maxLength": 128 },
+        "created_at": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "prompt_text", "model_a_id", "model_b_id", "voter_uid"]
+    },
+    "FineTuneExperiment": {
+      "title": "FineTuneExperiment",
+      "description": "Registro de experimento LoRA/Colab en el laboratorio",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 120 },
+        "base_model": { "type": "string", "maxLength": 120 },
+        "dataset_name": { "type": "string", "maxLength": 200 },
+        "status": { "type": "string", "maxLength": 30 },
+        "owner_uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" }
+      },
+      "required": ["id", "name", "base_model", "status", "owner_uid"]
+    },
+    "InstitutionalPartner": {
+      "title": "InstitutionalPartner",
+      "description": "Alianza académica o institucional Latam",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 150 },
+        "country": { "type": "string", "maxLength": 60 },
+        "role": { "type": "string", "maxLength": 250 },
+        "owner_uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" }
+      },
+      "required": ["id", "name", "country", "role", "owner_uid"]
+    },
+    "LMICertificationRecord": {
+      "title": "LMICertificationRecord",
+      "description": "Registro de certificación emitida para modelos",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "model_id": { "type": "string", "maxLength": 128 },
+        "model_name": { "type": "string", "maxLength": 120 },
+        "certificate_hash": { "type": "string", "maxLength": 128 },
+        "owner_uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" }
+      },
+      "required": ["id", "model_id", "model_name", "certificate_hash", "owner_uid"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Perfiles de usuario aislados estrictamente por UID de autenticación"
+    },
+    "/models/{modelId}": {
+      "schema": "ModelCard",
+      "description": "Modelos de IA registrados por la comunidad en Latam AI Benchmark"
+    },
+    "/eval_runs/{runId}": {
+      "schema": "EvalRun",
+      "description": "Historial persistente de ejecuciones de benchmark"
+    },
+    "/arena_battles/{battleId}": {
+      "schema": "ArenaBattle",
+      "description": "Batallas y votos auditados de Arena Pairwise"
+    },
+    "/experiments/{expId}": {
+      "schema": "FineTuneExperiment",
+      "description": "Experimentos registrados en el Laboratorio de Fine-Tuning (Colab $0)"
+    },
+    "/institutional_partners/{partnerId}": {
+      "schema": "InstitutionalPartner",
+      "description": "Alianzas universitarias e institucionales Latam"
+    },
+    "/certifications/{certId}": {
+      "schema": "LMICertificationRecord",
+      "description": "Certificaciones emitidas de reproducibilidad y calidad"
+    }
+  }
+}

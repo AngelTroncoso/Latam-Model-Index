@@ -1,4 +1,5 @@
 import React from 'react';
+import { UserProfile } from '../types';
 import { 
   BarChart3, 
   Database, 
@@ -8,7 +9,9 @@ import {
   BookOpen, 
   Trophy,
   Building2,
-  Zap
+  Zap,
+  User,
+  ShieldCheck
 } from 'lucide-react';
 
 export type TabType = 'lmi-index' | 'rankings' | 'registry' | 'eval-hub' | 'arena' | 'finetune-lab' | 'methodology' | 'institutional';
@@ -18,6 +21,8 @@ interface HeaderProps {
   setActiveTab: (tab: TabType) => void;
   modelsCount: number;
   verifiedCount: number;
+  currentUser?: UserProfile | null;
+  onOpenAuthModal?: () => void;
   onOpenNetlifyGroqModal?: () => void;
 }
 
@@ -26,6 +31,8 @@ export const Header: React.FC<HeaderProps> = ({
   setActiveTab,
   modelsCount,
   verifiedCount,
+  currentUser,
+  onOpenAuthModal,
   onOpenNetlifyGroqModal
 }) => {
   const navItems: { id: TabType; label: string; icon: React.ReactNode; badge?: string }[] = [
@@ -56,8 +63,33 @@ export const Header: React.FC<HeaderProps> = ({
             </h1>
           </div>
 
-          {/* Right Metrics Display & Netlify Groq Button */}
-          <div className="flex items-center gap-6 md:gap-8 border-t md:border-t-0 pt-3 md:pt-0 border-[#1A1A1A]">
+          {/* Right Metrics Display & Auth Button */}
+          <div className="flex items-center gap-4 md:gap-6 border-t md:border-t-0 pt-3 md:pt-0 border-[#1A1A1A]">
+            
+            {onOpenAuthModal && (
+              <button
+                onClick={onOpenAuthModal}
+                className={`flex items-center gap-2 px-3 py-1.5 border text-[11px] font-bold uppercase tracking-wider transition-all shadow-sm cursor-pointer ${
+                  currentUser
+                    ? 'bg-emerald-50 text-emerald-900 border-emerald-700 hover:bg-emerald-100'
+                    : 'bg-[#1A1A1A] text-white border-[#1A1A1A] hover:bg-[#333333]'
+                }`}
+                title={currentUser ? `Sesión activa como ${currentUser.email}` : "Iniciar sesión con tu correo"}
+              >
+                {currentUser ? (
+                  <>
+                    <ShieldCheck className="w-3.5 h-3.5 text-emerald-700" />
+                    <span className="truncate max-w-[120px] sm:max-w-[160px]">{currentUser.email}</span>
+                  </>
+                ) : (
+                  <>
+                    <User className="w-3.5 h-3.5 text-white" />
+                    <span>Iniciar Sesión</span>
+                  </>
+                )}
+              </button>
+            )}
+
             {onOpenNetlifyGroqModal && (
               <button
                 onClick={onOpenNetlifyGroqModal}
@@ -65,7 +97,7 @@ export const Header: React.FC<HeaderProps> = ({
                 title="Configurar y probar despliegue en Netlify con Groq LPU"
               >
                 <Zap className="w-3.5 h-3.5 text-orange-600 animate-pulse" />
-                <span>Netlify + Groq LPU</span>
+                <span className="hidden sm:inline">Netlify + Groq LPU</span>
               </button>
             )}
 

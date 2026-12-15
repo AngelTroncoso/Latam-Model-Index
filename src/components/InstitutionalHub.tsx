@@ -29,6 +29,19 @@ import {
   GovernanceByLaw, 
   ModelCard 
 } from '../types';
+import {
+  INITIAL_INSTITUTIONAL_PARTNERS,
+  INITIAL_CERTIFICATIONS,
+  INITIAL_GOVERNANCE_BYLAWS
+} from '../data/seedData';
+import { computeFinancialSimulation } from '../lib/scoring';
+import { getFirebaseIdToken } from '../lib/firebase';
+import {
+  getPartnersFromFirestore,
+  savePartnerToFirestore,
+  getCertificationsFromFirestore,
+  saveCertificationToFirestore
+} from '../services/firebaseSync';
 
 interface InstitutionalHubProps {
   models: ModelCard[];
@@ -87,14 +100,22 @@ export const InstitutionalHub: React.FC<InstitutionalHubProps> = ({ models }) =>
   const loadInstitutionalData = async () => {
     setLoading(true);
     try {
-      const [partRes, certRes, lawRes] = await Promise.all([
-        fetch('/api/institutional/partners').then(r => r.json()),
-        fetch('/api/institutional/certifications').then(r => r.json()),
-        fetch('/api/institutional/bylaws').then(r => r.json())
+      const [fsPartners, fsCerts] = await Promise.all([
+        getPartnersFromFirestore().catch(() => []),
+        getCertificationsFromFirestore().catch(() => [])
       ]);
-      setPartners(partRes);
-      setCertifications(certRes);
-      setBylaws(lawRes);
+
+      const partnerMap = new Map<string, InstitutionalPartner>();
+      INITIAL_INSTITUTIONAL_PARTNERS.forEach((p) => partnerMap.set(p.id, p));
+      fsPartners.forEach((p) => partnerMap.set(p.id, p));
+      setPartners(Array.from(partnerMap.values()));
+
+      const certMap = new Map<string, LMICertificationRecord>();
+      INITIAL_CERTIFICATIONS.forEach((c) => certMap.set(c.id, c));
+      fsCerts.forEach((c) => certMap.set(c.id, c));
+      setCertifications(Array.from(certMap.values()));
+
+      setBylaws(INITIAL_GOVERNANCE_BYLAWS);
     } catch (err) {
       console.error("Error cargando datos institucionales:", err);
     } finally {
@@ -102,29 +123,29 @@ export const InstitutionalHub: React.FC<InstitutionalHubProps> = ({ models }) =>
     }
   };
 
-  const runFinancialSimulation = async () => {
-    try {
-      const res = await fetch('/api/institutional/financial-simulation', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(simInputs)
-      });
-      const data = await res.json();
-      setSimResult(data);
-    } catch (err) {
-      console.error("Error ejecutando simulación financiera:", err);
-    }
+  const runFinancialSimulation = () => {
+    setSimResult(computeFinancialSimulation(simInputs));
   };
 
   const handleCreatePartner = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
+      const token = await getFirebaseIdToken();
+      if (!token) {
+        console.warn("Debes iniciar sesión con Firebase Auth para registrar una alianza.");
+        return;
+      }
       const res = await fetch('/api/institutional/partners', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
         body: JSON.stringify(partnerForm)
       });
-      const created = await res.json();
+      if (!res.ok) return;
+      const created: InstitutionalPartner = await res.json();
+      await savePartnerToFirestore(created).catch(() => {});
       setPartners(prev => [created, ...prev]);
       setShowPartnerModal(false);
       setPartnerForm({
@@ -146,16 +167,26 @@ export const InstitutionalHub: React.FC<InstitutionalHubProps> = ({ models }) =>
     if (!selectedModelForCert) return;
     setCertGenerating(true);
     try {
+      const token = await getFirebaseIdToken();
+      if (!token) {
+        console.warn("Debes iniciar sesión con Firebase Auth para emitir certificaciones.");
+        return;
+      }
       const res = await fetch('/api/institutional/certifications', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
         body: JSON.stringify({
           model_id: selectedModelForCert,
           tier: certTier,
           organization: certOrg
         })
       });
-      const newCert = await res.json();
+      if (!res.ok) return;
+      const newCert: LMICertificationRecord = await res.json();
+      await saveCertificationToFirestore(newCert).catch(() => {});
       setCertifications(prev => [newCert, ...prev]);
     } catch (err) {
       console.error("Error emitiendo certificación:", err);

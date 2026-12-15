@@ -11,5 +11,4 @@
   status = 200
 
 [template.environment]
-  GROQ_API_KEY = "Your Groq API key from https://console.groq.com/keys"
-  VITE_GROQ_API_KEY = "Your Groq API key for client-side SPA execution"
+  GROQ_API_KEY = "Your server-side Groq API key from https://console.groq.com/keys (configure in Cloud Run / Netlify Functions, never VITE_)"

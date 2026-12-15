@@ -33,6 +33,15 @@ export interface ModelMetrics {
   reproducibility: number; // 0 - 100
 }
 
+export interface UserProfile {
+  id: string;
+  email: string;
+  name: string;
+  organization?: string;
+  country?: string;
+  created_at: string;
+}
+
 export interface ModelCard {
   model_id: string;
   name: string;
@@ -44,6 +53,8 @@ export interface ModelCard {
   dataset: DatasetSpec;
   license: string;
   author: string;
+  owner_uid?: string; // Firebase Auth UID for strict ownership enforcement
+  owner_email?: string; // Ownership & Access Control for editing/deletion
   organization: string;
   country: string; // e.g. "Chile", "México", "Argentina", "Colombia", "Perú", "Brasil", etc.
   submitter_category: SubmitterCategory;
@@ -52,6 +63,7 @@ export interface ModelCard {
   checksum_sha256: string;
   sha256_verified_by_server: boolean;
   weights_uri: string; // Hugging Face / GCS / S3
+  storage_artifact_url?: string; // Firebase Storage URL for small LoRA/ModelCard artifacts (<25MB)
   model_card_url: string;
   parameters_count: string; // e.g. "8B", "14B", "70B"
   context_length: number; // e.g. 128000
@@ -151,6 +163,7 @@ export interface EvalRun {
   linguistic_quality?: LinguisticQualityMetrics;
   audit_hash: string;
   timestamp: string;
+  owner_uid?: string;
   error_message?: string;
 }
 
@@ -172,6 +185,7 @@ export interface ArenaBattle {
   model_b_response: string;
   winner_id?: 'model_a' | 'model_b' | 'tie' | 'both_bad';
   voter_session_hash: string;
+  voter_uid?: string;
   voter_ip_hash?: string;
   execution_time_a_ms: number;
   execution_time_b_ms: number;
@@ -208,6 +222,7 @@ export interface FineTuneExperiment {
   loss_history: { step: number; train_loss: number; val_loss: number }[];
   created_at: string;
   author: string;
+  owner_uid?: string;
   linked_model_id?: string;
 }
 
@@ -250,6 +265,7 @@ export interface InstitutionalPartner {
   key_champion: string;
   joint_benchmark?: string;
   website?: string;
+  owner_uid?: string;
 }
 
 export interface LMICertificationRecord {
@@ -266,6 +282,7 @@ export interface LMICertificationRecord {
   reproducibility_verified: boolean;
   bias_audit_status: 'passed' | 'review_required';
   download_url?: string;
+  owner_uid?: string;
 }
 
 export interface GovernanceByLaw {

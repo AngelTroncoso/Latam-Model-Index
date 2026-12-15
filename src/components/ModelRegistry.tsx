@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { ModelCard, TrainingMethod, SubmitterCategory } from '../types';
+import { ModelCard, TrainingMethod, SubmitterCategory, UserProfile } from '../types';
+import { EditModelModal } from './EditModelModal';
+import { uploadModelArtifactToStorage } from '../services/firebaseSync';
 import { 
   Database, 
   Plus, 
@@ -9,27 +11,43 @@ import {
   Check, 
   ExternalLink, 
   ShieldCheck, 
-  Layers, 
   Code,
-  Tag
+  Edit3,
+  Trash2,
+  Star,
+  Upload,
+  Lock
 } from 'lucide-react';
 
 interface ModelRegistryProps {
   models: ModelCard[];
+  currentUser?: UserProfile | null;
+  onOpenAuthModal?: () => void;
   onAddModel: (newModel: Partial<ModelCard>) => Promise<void>;
+  onUpdateModel?: (updatedModel: ModelCard) => Promise<void>;
+  onDeleteModel?: (modelId: string) => Promise<void>;
   onSelectForEval: (modelId: string) => void;
 }
 
 export const ModelRegistry: React.FC<ModelRegistryProps> = ({
   models,
+  currentUser,
+  onOpenAuthModal,
   onAddModel,
+  onUpdateModel,
+  onDeleteModel,
   onSelectForEval
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [methodFilter, setMethodFilter] = useState<string>('all');
   const [showAddModal, setShowAddModal] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [copiedJson, setCopiedJson] = useState(false);
   const [viewingJson, setViewingJson] = useState<ModelCard | null>(null);
+  const [editingModel, setEditingModel] = useState<ModelCard | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [artifactFile, setArtifactFile] = useState<File | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
 
   // Form State for Registering a New Model
   const [formData, setFormData] = useState({
@@ -38,9 +56,10 @@ export const ModelRegistry: React.FC<ModelRegistryProps> = ({
     base_model: 'meta-llama/Llama-3.1-8B-Instruct',
     training_method: 'lora' as TrainingMethod,
     license: 'Apache 2.0',
-    author: '',
-    organization: '',
-    country: 'Chile',
+    author: currentUser?.name || '',
+    owner_email: currentUser?.email || '',
+    organization: currentUser?.organization || '',
+    country: currentUser?.country || 'Chile',
     submitter_category: 'independiente' as SubmitterCategory,
     checksum_sha256: '',
     weights_uri: '',
@@ -48,6 +67,8 @@ export const ModelRegistry: React.FC<ModelRegistryProps> = ({
     parameters_count: '8B',
     context_length: 128000,
     description: '',
+    artifact_type: 'hf_repo',
+    artifact_uri: '',
     dataset_name: '',
     dataset_size: '',
     dataset_license: 'CC-BY 4.0'
@@ -67,30 +88,67 @@ export const ModelRegistry: React.FC<ModelRegistryProps> = ({
     return matchesSearch && matchesMethod;
   });
 
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setUploadError(null);
+    const file = e.target.files?.[0] || null;
+    if (!file) {
+      setArtifactFile(null);
+      return;
+    }
+    if (file.size > 25 * 1024 * 1024) {
+      setUploadError('El archivo excede el límite gratuito de 25 MB. Sube los pesos completos a Hugging Face y pega la URI.');
+      setArtifactFile(null);
+      return;
+    }
+    if (!/\.(json|jsonl|md|txt|yaml|yml|safetensors|bin|gguf)$/i.test(file.name)) {
+      setUploadError('Formato no soportado. Usa .json, .jsonl, .md, .yaml, .safetensors, .bin o .gguf.');
+      setArtifactFile(null);
+      return;
+    }
+    setArtifactFile(file);
+  };
+
   const handleSubmitNewModel = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.name || !formData.checksum_sha256) return;
+    if (!currentUser) {
+      setUploadError('Debes iniciar sesión con Firebase Auth para registrar un modelo.');
+      return;
+    }
 
     setIsSubmitting(true);
+    setUploadError(null);
     try {
+      const tempModelId = `mod-${Date.now().toString(36)}`;
+      let storageArtifactUrl: string | undefined;
+      if (artifactFile) {
+        storageArtifactUrl = await uploadModelArtifactToStorage(tempModelId, artifactFile);
+      }
+
       await onAddModel({
+        model_id: tempModelId,
         name: formData.name,
         version: formData.version,
         base_model: formData.base_model,
         training_method: formData.training_method,
         license: formData.license,
-        author: formData.author || 'Investigador Independiente',
-        organization: formData.organization || 'Comunidad LMI',
+        author: formData.author || currentUser.name || 'Investigador Independiente',
+        owner_uid: currentUser.id,
+        owner_email: currentUser.email,
+        organization: formData.organization || currentUser.organization || 'Comunidad LMI',
         country: formData.country,
         submitter_category: formData.submitter_category,
-        organization_name: formData.organization || 'Comunidad LMI',
+        organization_name: formData.organization || currentUser.organization || 'Comunidad LMI',
         execution_mode: 'simulated',
         checksum_sha256: formData.checksum_sha256,
-        weights_uri: formData.weights_uri || 'https://huggingface.co/local-model',
-        model_card_url: formData.model_card_url || 'https://huggingface.co/local-model',
+        weights_uri: formData.weights_uri || storageArtifactUrl || 'https://huggingface.co/local-model',
+        storage_artifact_url: storageArtifactUrl,
+        model_card_url: formData.model_card_url || storageArtifactUrl || 'https://huggingface.co/local-model',
+        artifact_type: formData.artifact_type as any,
+        artifact_uri: formData.artifact_uri || formData.weights_uri || 'local/model',
         parameters_count: formData.parameters_count,
         context_length: Number(formData.context_length),
-        description: formData.description || 'Modelo registrado en la plataforma Latam Model Index.',
+        description: formData.description || 'Modelo registrado en la plataforma Latam AI Benchmark.',
         dataset: {
           name: formData.dataset_name || 'Corpus Personalizado',
           size: formData.dataset_size || '100k muestras',
@@ -101,14 +159,16 @@ export const ModelRegistry: React.FC<ModelRegistryProps> = ({
       });
 
       setShowAddModal(false);
+      setArtifactFile(null);
       setFormData({
         name: '',
         version: '1.0.0',
         base_model: 'meta-llama/Llama-3.1-8B-Instruct',
         training_method: 'lora',
         license: 'Apache 2.0',
-        author: '',
-        organization: '',
+        author: currentUser.name || '',
+        owner_email: currentUser.email || '',
+        organization: currentUser.organization || '',
         country: 'Chile',
         submitter_category: 'independiente',
         checksum_sha256: '',
@@ -117,12 +177,15 @@ export const ModelRegistry: React.FC<ModelRegistryProps> = ({
         parameters_count: '8B',
         context_length: 128000,
         description: '',
+        artifact_type: 'hf_repo',
+        artifact_uri: '',
         dataset_name: '',
         dataset_size: '',
         dataset_license: 'CC-BY 4.0'
       });
-    } catch (err) {
+    } catch (err: any) {
       console.error("Error al registrar modelo:", err);
+      setUploadError(err?.message || 'Error al registrar el modelo.');
     } finally {
       setIsSubmitting(false);
     }
@@ -150,11 +213,18 @@ export const ModelRegistry: React.FC<ModelRegistryProps> = ({
         </div>
 
         <button
-          onClick={() => setShowAddModal(true)}
+          onClick={() => {
+            if (!currentUser && onOpenAuthModal) {
+              onOpenAuthModal();
+            } else {
+              setUploadError(null);
+              setShowAddModal(true);
+            }
+          }}
           className="flex items-center space-x-2 px-4 py-2.5 bg-[#1A1A1A] text-white text-[10px] uppercase font-bold tracking-widest border border-[#1A1A1A] hover:opacity-90 transition-all cursor-pointer"
         >
-          <Plus className="w-4 h-4" />
-          <span>Registrar Nuevo Modelo</span>
+          {currentUser ? <Plus className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
+          <span>{currentUser ? 'Registrar Nuevo Modelo' : 'Inicia Sesión para Registrar'}</span>
         </button>
       </div>
 
@@ -191,131 +261,196 @@ export const ModelRegistry: React.FC<ModelRegistryProps> = ({
 
       {/* Grid of Model Cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {filteredModels.map((model) => (
-          <div 
-            key={model.model_id}
-            className="bg-white border-2 border-[#1A1A1A] p-5 flex flex-col justify-between space-y-4 hover:shadow-[4px_4px_0px_#1A1A1A] transition-all"
-          >
-            <div className="space-y-3">
-              
-              {/* Card Top Title & Badges */}
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <h3 className="font-serif italic text-[#1A1A1A] font-bold text-lg hover:underline cursor-pointer">
-                    {model.name}
-                  </h3>
-                  <div className="flex items-center space-x-2 text-[10px] text-gray-600 mt-0.5">
-                    <span className="font-bold text-[#1A1A1A]">{model.organization}</span>
-                    <span>•</span>
-                    <span className="font-mono text-[10px]">v{model.version}</span>
+        {filteredModels.map((model) => {
+          const isOwner = Boolean(
+            currentUser && 
+            (
+              (model.owner_uid && model.owner_uid === currentUser.id) ||
+              (model.owner_email && model.owner_email.toLowerCase() === currentUser.email.toLowerCase())
+            )
+          );
+
+          return (
+            <div 
+              key={model.model_id}
+              className={`bg-white border-2 border-[#1A1A1A] p-5 flex flex-col justify-between space-y-4 hover:shadow-[4px_4px_0px_#1A1A1A] transition-all relative ${
+                isOwner ? 'ring-2 ring-emerald-600/40 bg-emerald-50/10' : ''
+              }`}
+            >
+              <div className="space-y-3">
+                
+                {/* Card Top Title & Badges */}
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <h3 className="font-serif italic text-[#1A1A1A] font-bold text-lg hover:underline cursor-pointer">
+                        {model.name}
+                      </h3>
+                      {isOwner && (
+                        <span className="px-2 py-0.5 bg-emerald-800 text-white font-mono text-[9px] font-bold uppercase border border-emerald-950 flex items-center gap-1">
+                          <Star className="w-3 h-3 text-amber-300 fill-amber-300" />
+                          <span>Tu Modelo</span>
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center space-x-2 text-[10px] text-gray-600 mt-0.5">
+                      <span className="font-bold text-[#1A1A1A]">{model.organization}</span>
+                      <span>•</span>
+                      <span className="font-mono text-[10px]">v{model.version}</span>
+                      {model.owner_email && (
+                        <>
+                          <span>•</span>
+                          <span className="font-mono text-[9px] text-gray-500" title={`Propietario registrado: ${model.owner_email}`}>
+                            {model.owner_email}
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+
+                  <span className="px-2 py-0.5 bg-[#1A1A1A] text-white font-mono text-[10px] font-bold border border-[#1A1A1A] shrink-0">
+                    {model.parameters_count}
+                  </span>
+                </div>
+
+                {/* Artifact Type & Server Verification Badge */}
+                <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                  {model.artifact_type && (
+                    <span className="px-2 py-0.5 bg-[#EFECE8] text-[#1A1A1A] font-mono text-[9px] font-bold uppercase border border-[#1A1A1A]">
+                      {model.artifact_type.replace('_', ' ')}
+                    </span>
+                  )}
+                  {model.sha256_verified_by_server ? (
+                    <span className="px-2 py-0.5 bg-emerald-100 text-emerald-900 font-mono text-[9px] font-bold uppercase border border-emerald-800 flex items-center space-x-1">
+                      <ShieldCheck className="w-3 h-3 text-emerald-700" />
+                      <span>SHA256 Verificado</span>
+                    </span>
+                  ) : (
+                    <span className="px-2 py-0.5 bg-amber-100 text-amber-900 font-mono text-[9px] font-bold uppercase border border-amber-800">
+                      SHA256 Calculando...
+                    </span>
+                  )}
+                  {model.reproducibility_status === 'verified' && (
+                    <span className="px-1.5 py-0.5 bg-emerald-100 text-emerald-900 font-mono text-[9px] font-bold border border-emerald-800">
+                      ✔ Reproducible
+                    </span>
+                  )}
+                </div>
+
+                {/* Description */}
+                <p className="text-xs text-gray-800 line-clamp-2 leading-relaxed">
+                  {model.description}
+                </p>
+
+                {/* Specs & Tags */}
+                <div className="space-y-1.5 text-[11px]">
+                  <div className="flex items-center justify-between text-gray-600 bg-[#F2F1EE] p-2 border border-[#1A1A1A]">
+                    <span className="font-bold text-[10px] uppercase">Modelo Base:</span>
+                    <span className="font-mono text-[#1A1A1A] font-bold">{model.base_model}</span>
+                  </div>
+
+                  <div className="flex items-center justify-between text-gray-600 bg-[#F2F1EE] p-2 border border-[#1A1A1A]">
+                    <span className="font-bold text-[10px] uppercase">Entrenamiento:</span>
+                    <span className="font-mono font-bold text-[#1A1A1A] uppercase">{model.training_method}</span>
+                  </div>
+
+                  <div className="flex items-center justify-between text-gray-600 bg-[#F2F1EE] p-2 border border-[#1A1A1A]">
+                    <span className="font-bold text-[10px] uppercase">Licencia:</span>
+                    <span className="text-[#1A1A1A] font-semibold">{model.license}</span>
                   </div>
                 </div>
 
-                <span className="px-2 py-0.5 bg-[#1A1A1A] text-white font-mono text-[10px] font-bold border border-[#1A1A1A]">
-                  {model.parameters_count}
-                </span>
+                {/* Checksum SHA256 */}
+                <div className="bg-[#F2F1EE] p-2.5 border border-[#1A1A1A] flex items-center justify-between gap-2">
+                  <div className="truncate text-[10px] font-mono text-[#1A1A1A]">
+                    <span className="text-gray-500 font-bold block uppercase text-[9px]">SHA256 Checksum:</span>
+                    <span className="font-bold truncate">{model.checksum_sha256}</span>
+                  </div>
+                  <button
+                    onClick={() => copyChecksum(model.model_id, model.checksum_sha256)}
+                    className="p-1.5 text-[#1A1A1A] bg-white border border-[#1A1A1A] hover:bg-[#EFECE8] transition-colors shrink-0 cursor-pointer"
+                    title="Copiar Checksum"
+                  >
+                    {copiedId === model.model_id ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                  </button>
+                </div>
+
               </div>
 
-              {/* Artifact Type & Server Verification Badge */}
-              <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                {model.artifact_type && (
-                  <span className="px-2 py-0.5 bg-[#EFECE8] text-[#1A1A1A] font-mono text-[9px] font-bold uppercase border border-[#1A1A1A]">
-                    {model.artifact_type.replace('_', ' ')}
-                  </span>
-                )}
-                {model.sha256_verified_by_server ? (
-                  <span className="px-2 py-0.5 bg-emerald-100 text-emerald-900 font-mono text-[9px] font-bold uppercase border border-emerald-800 flex items-center space-x-1">
-                    <ShieldCheck className="w-3 h-3 text-emerald-700" />
-                    <span>SHA256 Verificado</span>
-                  </span>
-                ) : (
-                  <span className="px-2 py-0.5 bg-amber-100 text-amber-900 font-mono text-[9px] font-bold uppercase border border-amber-800">
-                    SHA256 Calculando...
-                  </span>
-                )}
-                {model.reproducibility_status === 'verified' && (
-                  <span className="px-1.5 py-0.5 bg-emerald-100 text-emerald-900 font-mono text-[9px] font-bold border border-emerald-800">
-                    ✔ Reproducible
-                  </span>
-                )}
-                {model.reproducibility_status === 'unsupported_backend' && (
-                  <span className="px-1.5 py-0.5 bg-amber-100 text-amber-900 font-mono text-[9px] font-bold border border-amber-800" title="Semilla determinista no garantizada por backend serverless distribuido">
-                    ⚡ Semilla no garantizada
-                  </span>
-                )}
-              </div>
+              {/* Actions Footer */}
+              <div className="pt-3 border-t border-[#1A1A1A] flex items-center justify-between text-xs gap-2">
+                <div className="flex items-center space-x-1.5">
+                  <button
+                    onClick={() => setViewingJson(model)}
+                    className="p-1.5 text-[#1A1A1A] bg-white hover:bg-[#EFECE8] border border-[#1A1A1A] cursor-pointer"
+                    title="Ver Especificación JSON/YAML"
+                  >
+                    <Code className="w-3.5 h-3.5" />
+                  </button>
 
-              {/* Description */}
-              <p className="text-xs text-gray-800 line-clamp-2 leading-relaxed">
-                {model.description}
-              </p>
+                  <a
+                    href={model.weights_uri}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="p-1.5 text-[#1A1A1A] bg-white hover:bg-[#EFECE8] border border-[#1A1A1A]"
+                    title="Abrir en Hugging Face"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
 
-              {/* Specs & Tags */}
-              <div className="space-y-1.5 text-[11px]">
-                <div className="flex items-center justify-between text-gray-600 bg-[#F2F1EE] p-2 border border-[#1A1A1A]">
-                  <span className="font-bold text-[10px] uppercase">Modelo Base:</span>
-                  <span className="font-mono text-[#1A1A1A] font-bold">{model.base_model}</span>
+                  {/* Owner Controls: Edit & Delete Buttons */}
+                  {isOwner && (
+                    <>
+                      <button
+                        onClick={() => setEditingModel(model)}
+                        className="px-2 py-1.5 bg-emerald-800 text-white font-bold text-[10px] uppercase border border-emerald-950 hover:bg-emerald-900 transition-all cursor-pointer flex items-center gap-1"
+                        title="Modificar especificaciones de tu modelo"
+                      >
+                        <Edit3 className="w-3 h-3 text-white" />
+                        <span>Editar</span>
+                      </button>
+
+                      {confirmDeleteId === model.model_id ? (
+                        <div className="flex items-center gap-1">
+                          <button
+                            onClick={async () => {
+                              if (onDeleteModel) await onDeleteModel(model.model_id);
+                              setConfirmDeleteId(null);
+                            }}
+                            className="px-2 py-1 bg-rose-700 text-white text-[10px] font-bold uppercase border border-[#1A1A1A] cursor-pointer"
+                          >
+                            Confirmar
+                          </button>
+                          <button
+                            onClick={() => setConfirmDeleteId(null)}
+                            className="px-2 py-1 bg-white text-[#1A1A1A] text-[10px] font-bold uppercase border border-[#1A1A1A] cursor-pointer"
+                          >
+                            No
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          onClick={() => setConfirmDeleteId(model.model_id)}
+                          className="p-1.5 bg-rose-700 text-white hover:bg-rose-800 border border-[#1A1A1A] cursor-pointer"
+                          title="Eliminar tu modelo registrado"
+                        >
+                          <Trash2 className="w-3.5 h-3.5 text-white" />
+                        </button>
+                      )}
+                    </>
+                  )}
                 </div>
 
-                <div className="flex items-center justify-between text-gray-600 bg-[#F2F1EE] p-2 border border-[#1A1A1A]">
-                  <span className="font-bold text-[10px] uppercase">Entrenamiento:</span>
-                  <span className="font-mono font-bold text-[#1A1A1A] uppercase">{model.training_method}</span>
-                </div>
-
-                <div className="flex items-center justify-between text-gray-600 bg-[#F2F1EE] p-2 border border-[#1A1A1A]">
-                  <span className="font-bold text-[10px] uppercase">Licencia:</span>
-                  <span className="text-[#1A1A1A] font-semibold">{model.license}</span>
-                </div>
-              </div>
-
-              {/* Checksum SHA256 */}
-              <div className="bg-[#F2F1EE] p-2.5 border border-[#1A1A1A] flex items-center justify-between gap-2">
-                <div className="truncate text-[10px] font-mono text-[#1A1A1A]">
-                  <span className="text-gray-500 font-bold block uppercase text-[9px]">SHA256 Checksum:</span>
-                  <span className="font-bold truncate">{model.checksum_sha256}</span>
-                </div>
                 <button
-                  onClick={() => copyChecksum(model.model_id, model.checksum_sha256)}
-                  className="p-1.5 text-[#1A1A1A] bg-white border border-[#1A1A1A] hover:bg-[#EFECE8] transition-colors shrink-0 cursor-pointer"
-                  title="Copiar Checksum"
+                  onClick={() => onSelectForEval(model.model_id)}
+                  className="px-3 py-1.5 bg-[#1A1A1A] text-white font-bold text-[10px] uppercase tracking-wider border border-[#1A1A1A] hover:opacity-90 transition-all cursor-pointer shrink-0"
                 >
-                  {copiedId === model.model_id ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                  Evaluar en Hub
                 </button>
               </div>
-
             </div>
-
-            {/* Actions Footer */}
-            <div className="pt-3 border-t border-[#1A1A1A] flex items-center justify-between text-xs">
-              <div className="flex items-center space-x-2">
-                <button
-                  onClick={() => setViewingJson(model)}
-                  className="p-1.5 text-[#1A1A1A] bg-white hover:bg-[#EFECE8] border border-[#1A1A1A] cursor-pointer"
-                  title="Ver Especificación JSON/YAML"
-                >
-                  <Code className="w-3.5 h-3.5" />
-                </button>
-
-                <a
-                  href={model.weights_uri}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="p-1.5 text-[#1A1A1A] bg-white hover:bg-[#EFECE8] border border-[#1A1A1A]"
-                  title="Abrir en Hugging Face"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </a>
-              </div>
-
-              <button
-                onClick={() => onSelectForEval(model.model_id)}
-                className="px-3 py-1.5 bg-[#1A1A1A] text-white font-bold text-[10px] uppercase tracking-wider border border-[#1A1A1A] hover:opacity-90 transition-all cursor-pointer"
-              >
-                Evaluar en Hub
-              </button>
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
 
       {/* Modal: Register New Model */}
@@ -476,6 +611,33 @@ export const ModelRegistry: React.FC<ModelRegistryProps> = ({
                 />
               </div>
 
+              <div className="bg-[#F2F1EE] border border-[#1A1A1A] p-3 space-y-2">
+                <label className="flex items-center gap-1.5 text-[#1A1A1A] font-bold text-[10px] uppercase">
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>Subir Artefacto Pequeño a Firebase Storage ($0 Spark · Máx 25 MB)</span>
+                </label>
+                <input
+                  type="file"
+                  accept=".json,.jsonl,.md,.txt,.yaml,.yml,.safetensors,.bin,.gguf"
+                  onChange={handleFileChange}
+                  className="w-full text-[11px] font-mono file:mr-3 file:py-1 file:px-3 file:border file:border-[#1A1A1A] file:bg-white file:text-[#1A1A1A] file:font-bold file:cursor-pointer"
+                />
+                <p className="text-[10px] text-gray-600">
+                  Ideal para adaptadores LoRA ligeros, tarjetas de modelo (.md) o configs JSON. Pesos completos (&gt;25 MB) deben alojarse en Hugging Face.
+                </p>
+                {artifactFile && (
+                  <p className="text-[10px] font-mono text-emerald-800 font-bold">
+                    Archivo listo: {artifactFile.name} ({(artifactFile.size / (1024 * 1024)).toFixed(2)} MB)
+                  </p>
+                )}
+              </div>
+
+              {uploadError && (
+                <div className="p-2.5 bg-rose-50 border border-rose-400 text-rose-800 text-[11px] font-semibold">
+                  {uploadError}
+                </div>
+              )}
+
               <div>
                 <label className="block text-[#1A1A1A] mb-1 font-bold text-[10px] uppercase">Descripción y Propósito del Modelo</label>
                 <textarea
@@ -529,16 +691,30 @@ export const ModelRegistry: React.FC<ModelRegistryProps> = ({
               <button
                 onClick={() => {
                   navigator.clipboard.writeText(JSON.stringify(viewingJson, null, 2));
-                  alert("Especificación JSON copiada al portapapeles.");
+                  setCopiedJson(true);
+                  setTimeout(() => setCopiedJson(false), 2000);
                 }}
-                className="px-4 py-2 bg-[#1A1A1A] text-white font-bold text-[10px] uppercase tracking-widest border border-[#1A1A1A]"
+                className="px-4 py-2 bg-[#1A1A1A] text-white font-bold text-[10px] uppercase tracking-widest border border-[#1A1A1A] cursor-pointer"
               >
-                Copiar JSON
+                {copiedJson ? '✔ JSON Copiado' : 'Copiar JSON'}
               </button>
             </div>
           </div>
         </div>
       )}
+
+      {/* Modal: Edit Owner Model Specs */}
+      <EditModelModal
+        isOpen={Boolean(editingModel)}
+        onClose={() => setEditingModel(null)}
+        model={editingModel}
+        currentUser={currentUser || null}
+        onSaveModel={async (updatedModel) => {
+          if (onUpdateModel) {
+            await onUpdateModel(updatedModel);
+          }
+        }}
+      />
 
     </div>
   );

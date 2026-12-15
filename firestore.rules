@@ -1,0 +1,289 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 1. Global Safety Net (Default-Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['id', 'email', 'name'])
+        && data.keys().hasOnly(['id', 'email', 'name', 'organization', 'country', 'created_at'])
+        && data.id is string && data.id == request.auth.uid && isValidId(data.id)
+        && data.email is string && data.email.size() > 0 && data.email.size() <= 128
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+        && (!('organization' in data) || (data.organization is string && data.organization.size() <= 100))
+        && (!('country' in data) || (data.country is string && data.country.size() <= 50))
+        && (!('created_at' in data) || (data.created_at is string && data.created_at.size() <= 64));
+    }
+
+    function isValidModelCard(data) {
+      return data.keys().hasAll(['model_id', 'name', 'base_model', 'license', 'owner_uid'])
+        && data.keys().hasOnly([
+          'model_id', 'name', 'version', 'base_model', 'training_method',
+          'artifact_type', 'artifact_uri', 'dataset', 'license', 'author',
+          'owner_uid', 'owner_email', 'organization', 'country',
+          'submitter_category', 'organization_name', 'execution_mode',
+          'checksum_sha256', 'sha256_verified_by_server', 'weights_uri',
+          'storage_artifact_url', 'model_card_url', 'parameters_count',
+          'context_length', 'reproducibility_status', 'metrics',
+          'created_at', 'tags', 'description'
+        ])
+        && data.model_id is string && isValidId(data.model_id)
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+        && data.base_model is string && data.base_model.size() > 0 && data.base_model.size() <= 100
+        && data.license is string && data.license.size() > 0 && data.license.size() <= 50
+        && data.owner_uid is string && data.owner_uid == request.auth.uid && isValidId(data.owner_uid)
+        && (!('owner_email' in data) || (data.owner_email is string && data.owner_email.size() <= 128))
+        && (!('version' in data) || (data.version is string && data.version.size() <= 20))
+        && (!('training_method' in data) || (data.training_method is string && data.training_method.size() <= 30))
+        && (!('author' in data) || (data.author is string && data.author.size() <= 100))
+        && (!('organization' in data) || (data.organization is string && data.organization.size() <= 100))
+        && (!('organization_name' in data) || (data.organization_name is string && data.organization_name.size() <= 100))
+        && (!('country' in data) || (data.country is string && data.country.size() <= 50))
+        && (!('submitter_category' in data) || (data.submitter_category is string && data.submitter_category.size() <= 50))
+        && (!('execution_mode' in data) || (data.execution_mode is string && data.execution_mode.size() <= 20))
+        && (!('reproducibility_status' in data) || (data.reproducibility_status is string && data.reproducibility_status.size() <= 30))
+        && (!('checksum_sha256' in data) || (data.checksum_sha256 is string && data.checksum_sha256.size() <= 128))
+        && (!('sha256_verified_by_server' in data) || data.sha256_verified_by_server is bool)
+        && (!('weights_uri' in data) || (data.weights_uri is string && data.weights_uri.size() <= 300))
+        && (!('storage_artifact_url' in data) || (data.storage_artifact_url is string && data.storage_artifact_url.size() <= 500))
+        && (!('model_card_url' in data) || (data.model_card_url is string && data.model_card_url.size() <= 300))
+        && (!('parameters_count' in data) || (data.parameters_count is string && data.parameters_count.size() <= 20))
+        && (!('context_length' in data) || data.context_length is number)
+        && (!('created_at' in data) || (data.created_at is string && data.created_at.size() <= 64))
+        && (!('description' in data) || (data.description is string && data.description.size() <= 2000))
+        && (!('artifact_type' in data) || (data.artifact_type is string && data.artifact_type.size() <= 50))
+        && (!('artifact_uri' in data) || (data.artifact_uri is string && data.artifact_uri.size() <= 300))
+        && (!('dataset' in data) || data.dataset is map)
+        && (!('metrics' in data) || data.metrics is map)
+        && (!('tags' in data) || (data.tags is list && data.tags.size() <= 12 && (data.tags.size() == 0 || data.tags[0] is string)));
+    }
+
+    function isValidEvalRun(data) {
+      return data.keys().hasAll(['id', 'model_id', 'benchmark_id', 'status', 'score', 'audit_hash', 'owner_uid'])
+        && data.keys().hasOnly([
+          'id', 'model_id', 'benchmark_id', 'status', 'progress', 'score',
+          'execution_time_ms', 'seed', 'tokens_processed', 'hardware_spec',
+          'inference_backend', 'execution_mode', 'judge_model',
+          'reproducibility_verified', 'traces', 'linguistic_quality',
+          'audit_hash', 'timestamp', 'owner_uid', 'error_message'
+        ])
+        && data.id is string && isValidId(data.id)
+        && data.model_id is string && data.model_id.size() <= 128
+        && data.benchmark_id is string && data.benchmark_id.size() <= 128
+        && data.status is string && data.status.size() <= 20
+        && data.score is number && data.score >= 0 && data.score <= 100
+        && data.audit_hash is string && data.audit_hash.size() <= 128
+        && data.owner_uid is string && data.owner_uid == request.auth.uid && isValidId(data.owner_uid)
+        && (!('traces' in data) || (data.traces is list && data.traces.size() <= 25));
+    }
+
+    function isValidArenaBattle(data) {
+      return data.keys().hasAll(['id', 'prompt_text', 'model_a_id', 'model_b_id', 'voter_uid'])
+        && data.keys().hasOnly([
+          'id', 'prompt_text', 'category', 'model_a_id', 'model_b_id',
+          'model_a_response', 'model_b_response', 'winner_id',
+          'voter_session_hash', 'voter_uid', 'voter_ip_hash',
+          'execution_time_a_ms', 'execution_time_b_ms', 'created_at',
+          'is_blind', 'flagged_fraud', 'fraud_reason'
+        ])
+        && data.id is string && isValidId(data.id)
+        && data.prompt_text is string && data.prompt_text.size() > 0 && data.prompt_text.size() <= 2000
+        && data.model_a_id is string && data.model_a_id.size() <= 128
+        && data.model_b_id is string && data.model_b_id.size() <= 128
+        && data.voter_uid is string && data.voter_uid == request.auth.uid && isValidId(data.voter_uid)
+        && (!('winner_id' in data) || (data.winner_id is string && data.winner_id.size() <= 20));
+    }
+
+    function isValidExperiment(data) {
+      return data.keys().hasAll(['id', 'name', 'base_model', 'status', 'owner_uid'])
+        && data.keys().hasOnly([
+          'id', 'name', 'base_model', 'lora_r', 'lora_alpha', 'learning_rate',
+          'target_modules', 'dataset_name', 'dataset_size_samples', 'epochs',
+          'steps', 'status', 'loss_history', 'created_at', 'author',
+          'owner_uid', 'linked_model_id'
+        ])
+        && data.id is string && isValidId(data.id)
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 120
+        && data.base_model is string && data.base_model.size() > 0 && data.base_model.size() <= 120
+        && data.status is string && data.status.size() <= 30
+        && data.owner_uid is string && data.owner_uid == request.auth.uid && isValidId(data.owner_uid)
+        && (!('target_modules' in data) || (data.target_modules is list && data.target_modules.size() <= 16 && (data.target_modules.size() == 0 || data.target_modules[0] is string)));
+    }
+
+    function isValidPartner(data) {
+      return data.keys().hasAll(['id', 'name', 'country', 'role', 'owner_uid'])
+        && data.keys().hasOnly([
+          'id', 'name', 'type', 'country', 'role', 'status',
+          'contributions_count', 'key_champion', 'joint_benchmark',
+          'website', 'owner_uid'
+        ])
+        && data.id is string && isValidId(data.id)
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 150
+        && data.country is string && data.country.size() > 0 && data.country.size() <= 60
+        && data.role is string && data.role.size() > 0 && data.role.size() <= 250
+        && data.owner_uid is string && data.owner_uid == request.auth.uid && isValidId(data.owner_uid);
+    }
+
+    function isValidCertification(data) {
+      return data.keys().hasAll(['id', 'model_id', 'model_name', 'certificate_hash', 'owner_uid'])
+        && data.keys().hasOnly([
+          'id', 'model_id', 'model_name', 'organization', 'tier',
+          'certificate_hash', 'issued_at', 'expires_at', 'lmi_score',
+          'latam_spanish_score', 'reproducibility_verified',
+          'bias_audit_status', 'download_url', 'owner_uid'
+        ])
+        && data.id is string && isValidId(data.id)
+        && data.model_id is string && data.model_id.size() <= 128
+        && data.model_name is string && data.model_name.size() <= 120
+        && data.certificate_hash is string && data.certificate_hash.size() <= 128
+        && data.owner_uid is string && data.owner_uid == request.auth.uid && isValidId(data.owner_uid);
+    }
+
+    // 4. Users Collection (PII isolated strictly to owner UID)
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if isSignedIn() && resource.data.id == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming());
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().id == existing().id;
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    // 5. Models Collection (Public read, strict owner_uid + verified email write)
+    match /models/{modelId} {
+      allow get: if isValidId(modelId);
+      allow list: if true;
+      allow create: if isVerifiedEmail()
+        && isValidId(modelId)
+        && isValidModelCard(incoming())
+        && incoming().model_id == modelId
+        && (!('owner_email' in incoming()) || incoming().owner_email == request.auth.token.email);
+      allow update: if isVerifiedEmail()
+        && isValidId(modelId)
+        && isValidModelCard(incoming())
+        && existing().owner_uid == request.auth.uid
+        && incoming().owner_uid == existing().owner_uid
+        && incoming().model_id == existing().model_id
+        && (!('created_at' in existing()) || incoming().created_at == existing().created_at)
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'version', 'base_model', 'training_method', 'artifact_type',
+          'artifact_uri', 'country', 'submitter_category', 'organization',
+          'organization_name', 'license', 'parameters_count', 'context_length',
+          'description', 'weights_uri', 'storage_artifact_url', 'model_card_url',
+          'checksum_sha256', 'sha256_verified_by_server', 'tags', 'dataset',
+          'metrics', 'execution_mode', 'reproducibility_status'
+        ]);
+      allow delete: if isVerifiedEmail()
+        && isValidId(modelId)
+        && existing().owner_uid == request.auth.uid;
+    }
+
+    // 6. Eval Runs Collection (Public read, immutable after creation)
+    match /eval_runs/{runId} {
+      allow get: if isValidId(runId);
+      allow list: if true;
+      allow create: if isVerifiedEmail()
+        && isValidId(runId)
+        && isValidEvalRun(incoming())
+        && incoming().id == runId;
+      allow update: if false;
+      allow delete: if isVerifiedEmail()
+        && isValidId(runId)
+        && existing().owner_uid == request.auth.uid;
+    }
+
+    // 7. Arena Battles Collection (Public read, voter owns vote once)
+    match /arena_battles/{battleId} {
+      allow get: if isValidId(battleId);
+      allow list: if true;
+      allow create: if isVerifiedEmail()
+        && isValidId(battleId)
+        && isValidArenaBattle(incoming())
+        && incoming().id == battleId;
+      allow update: if isVerifiedEmail()
+        && isValidId(battleId)
+        && isValidArenaBattle(incoming())
+        && existing().voter_uid == request.auth.uid
+        && existing().is_blind == true
+        && incoming().voter_uid == existing().voter_uid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['winner_id', 'is_blind', 'flagged_fraud', 'fraud_reason']);
+      allow delete: if false;
+    }
+
+    // 8. Fine-Tune Experiments Collection
+    match /experiments/{expId} {
+      allow get: if isValidId(expId);
+      allow list: if true;
+      allow create: if isVerifiedEmail()
+        && isValidId(expId)
+        && isValidExperiment(incoming())
+        && incoming().id == expId;
+      allow update: if isVerifiedEmail()
+        && isValidId(expId)
+        && isValidExperiment(incoming())
+        && existing().owner_uid == request.auth.uid
+        && incoming().owner_uid == existing().owner_uid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'linked_model_id']);
+      allow delete: if isVerifiedEmail()
+        && isValidId(expId)
+        && existing().owner_uid == request.auth.uid;
+    }
+
+    // 9. Institutional Partners Collection
+    match /institutional_partners/{partnerId} {
+      allow get: if isValidId(partnerId);
+      allow list: if true;
+      allow create: if isVerifiedEmail()
+        && isValidId(partnerId)
+        && isValidPartner(incoming())
+        && incoming().id == partnerId;
+      allow update, delete: if isVerifiedEmail()
+        && isValidId(partnerId)
+        && existing().owner_uid == request.auth.uid;
+    }
+
+    // 10. Certifications Collection (Immutable audit records)
+    match /certifications/{certId} {
+      allow get: if isValidId(certId);
+      allow list: if true;
+      allow create: if isVerifiedEmail()
+        && isValidId(certId)
+        && isValidCertification(incoming())
+        && incoming().id == certId;
+      allow update, delete: if false;
+    }
+  }
+}

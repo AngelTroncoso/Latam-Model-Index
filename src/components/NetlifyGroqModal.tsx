@@ -17,7 +17,7 @@ import {
   Server,
   Code
 } from 'lucide-react';
-import { testGroqApiKey, runGroqClientInference } from '../lib/groqClient';
+import { testGroqApiKey, runGroqClientInference, getSessionByokKey, setSessionByokKey } from '../lib/groqClient';
 
 interface NetlifyGroqModalProps {
   isOpen: boolean;
@@ -37,19 +37,14 @@ export const NetlifyGroqModal: React.FC<NetlifyGroqModalProps> = ({ isOpen, onCl
   const [generationOutput, setGenerationOutput] = useState<{ text: string; latencyMs: number; tokens: number; model: string } | null>(null);
 
   useEffect(() => {
-    const savedKey = localStorage.getItem('lmi_groq_api_key') || '';
+    const savedKey = getSessionByokKey();
     setApiKey(savedKey);
   }, []);
 
   if (!isOpen) return null;
 
   const handleSaveKey = async () => {
-    if (!apiKey.trim()) {
-      localStorage.removeItem('lmi_groq_api_key');
-      setTestResult(null);
-      return;
-    }
-    localStorage.setItem('lmi_groq_api_key', apiKey.trim());
+    setSessionByokKey(apiKey);
     await runTestKey(apiKey.trim());
   };
 
